@@ -54,18 +54,22 @@ export function Header({ profile }: HeaderProps) {
       {/* Left: Brand Logo & Title */}
       <div className="flex items-center gap-2.5">
         <Link href="/" className="flex items-center gap-2">
-          <div className="relative w-8 h-8 rounded-full overflow-hidden border border-gray-200 dark:border-[#2E2E2E]">
+          <div className="w-8 h-8 rounded-full overflow-hidden border border-gray-200 dark:border-[#2E2E2E] flex items-center justify-center bg-gray-50 dark:bg-[#141414] shrink-0">
             <Image
               src="/icycube_avatar_yellow.png"
               alt="ICYCUBE Logo"
-              fill
-              className="object-contain dark:hidden"
+              width={32}
+              height={32}
+              className="w-full h-full object-contain dark:hidden"
+              priority
             />
             <Image
               src="/icycube_avatar_dark.png"
               alt="ICYCUBE Logo"
-              fill
-              className="object-contain hidden dark:block"
+              width={32}
+              height={32}
+              className="w-full h-full object-contain hidden dark:block"
+              priority
             />
           </div>
           <span className="text-base font-bold text-gray-900 dark:text-white tracking-tight hidden sm:inline-block">
