@@ -1,7 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
-import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import type { Profile } from "@/types/database";
 import type { AuthState } from "../types";
 import { getDefaultDashboardForRole } from "../utils";
@@ -50,10 +50,14 @@ export async function loginAction(
   };
 }
 
-export async function logoutAction(): Promise<void> {
-  const supabase = await createClient();
-  await supabase.auth.signOut();
-  redirect("/login");
+export async function logoutAction(): Promise<{ success: boolean }> {
+  try {
+    const supabase = await createClient();
+    await supabase.auth.signOut();
+    return { success: true };
+  } catch (error) {
+    return { success: true };
+  }
 }
 
 export async function getCurrentUser(): Promise<{
