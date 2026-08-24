@@ -3,11 +3,10 @@
 import { useTransition } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { logoutAction } from "@/app/actions/auth";
+import { logoutAction } from "@/features/auth/actions/auth-actions";
 import type { Profile } from "@/types/database";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { LogOut, ShieldCheck, User, Sparkles } from "lucide-react";
+import { LogOut, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 
 interface HeaderProps {
@@ -57,13 +56,13 @@ export function Header({ profile }: HeaderProps) {
         <Link href="/" className="flex items-center gap-2">
           <div className="relative w-8 h-8 rounded-full overflow-hidden border border-gray-200 dark:border-[#2E2E2E]">
             <Image
-              src="/logo-light.png"
+              src="/icycube_avatar_yellow.png"
               alt="ICYCUBE Logo"
               fill
               className="object-contain dark:hidden"
             />
             <Image
-              src="/logo-dark.png"
+              src="/icycube_avatar_dark.png"
               alt="ICYCUBE Logo"
               fill
               className="object-contain hidden dark:block"
