@@ -50,6 +50,32 @@ const config: Config = {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
+        // ICYCUBE Custom Palette tokens
+        icy: {
+          yellow: {
+            DEFAULT: "#F5BA41",
+            hover: "#E5A932",
+            light: "#FEF7E8",
+          },
+          purple: {
+            light: "#A78EC6",
+            DEFAULT: "#694E96",
+            dark: "#543C7A",
+            subtle: "#F3EEF8",
+          },
+          dark: {
+            DEFAULT: "#141414",
+            card: "#1C1C1C",
+            border: "#2A2A2A",
+            muted: "#8E8E93",
+          },
+          light: {
+            DEFAULT: "#FAFAFA",
+            card: "#FFFFFF",
+            border: "#E5E7EB",
+            muted: "#6B7280",
+          },
+        },
       },
       borderRadius: {
         lg: "var(--radius)",
