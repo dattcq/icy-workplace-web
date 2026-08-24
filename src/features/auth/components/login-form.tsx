@@ -15,7 +15,6 @@ import {
   UserCheck,
   Globe,
   ArrowRight,
-  Sparkles,
 } from "lucide-react";
 import type { QuickAccount } from "../types";
 
@@ -94,18 +93,19 @@ export function LoginForm() {
         
         {/* Left Side: Brand Hero Panel (40% width on desktop) */}
         <div className="md:col-span-5 bg-[#1C1C24] dark:bg-[#121216] text-white p-8 sm:p-10 flex flex-col justify-between items-center text-center relative overflow-hidden">
-          {/* Subtle decorative circles */}
+          {/* Subtle decorative glow */}
           <div className="absolute -top-16 -left-16 w-48 h-48 rounded-full bg-[#694E96]/20 blur-2xl pointer-events-none" />
           <div className="absolute -bottom-16 -right-16 w-48 h-48 rounded-full bg-[#F5BA41]/10 blur-2xl pointer-events-none" />
 
           {/* Top Brand Logo */}
           <div className="relative z-10 flex flex-col items-center">
-            <div className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-full p-1.5 bg-white/5 border border-white/15 shadow-inner">
+            <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full p-1.5 bg-white/5 border border-white/15 shadow-inner flex items-center justify-center overflow-hidden">
               <Image
                 src="/icycube_avatar_yellow.png"
                 alt="ICYCUBE Logo"
-                fill
-                className="object-contain p-1 rounded-full"
+                width={100}
+                height={100}
+                className="w-full h-full object-contain rounded-full"
                 priority
               />
             </div>
@@ -260,7 +260,7 @@ export function LoginForm() {
 
       </div>
 
-      {/* Bottom Copyright with good breathing room */}
+      {/* Bottom Copyright */}
       <footer className="mt-6 text-center text-xs text-gray-400 dark:text-gray-600">
         ICYCUBE Internal Workplace &copy; 2026. All rights reserved.
       </footer>
