@@ -16,15 +16,15 @@ import {
   Globe,
   ArrowRight,
 } from "lucide-react";
-import type { QuickAccount } from "../types";
+import { LoginInputSchema, type QuickAccount } from "../types";
 
 const QUICK_ACCOUNTS: QuickAccount[] = [
   {
     roleName: "Admin",
     role: "ADMIN",
-    email: "admin@icy.vn",
-    password: "AdminPassword123!",
-    subtitle: "Quản trị",
+    email: "0333775388",
+    password: "icy.admin@666",
+    subtitle: "0333775388",
   },
   {
     roleName: "NV Offline",
@@ -47,18 +47,30 @@ export function LoginForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
   const [isPending, startTransition] = useTransition();
+
+  const isDev = process.env.NODE_ENV === "development";
 
   const handleLogin = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    setErrors({});
 
-    if (!email || !password) {
-      toast.error("Vui lòng nhập đầy đủ Email và Mật khẩu.");
+    // Client-side Zod validation
+    const validation = LoginInputSchema.safeParse({ email, password });
+    if (!validation.success) {
+      const fieldErrors = validation.error.flatten().fieldErrors;
+      setErrors({
+        email: fieldErrors.email?.[0],
+        password: fieldErrors.password?.[0],
+      });
+      const firstError = fieldErrors.email?.[0] || fieldErrors.password?.[0];
+      toast.error(firstError || "Vui lòng kiểm tra lại thông tin nhập.");
       return;
     }
 
     const formData = new FormData();
-    formData.append("email", email);
+    formData.append("email", email.trim());
     formData.append("password", password);
 
     startTransition(async () => {
@@ -71,8 +83,8 @@ export function LoginForm() {
           router.push(result.redirectTo);
           router.refresh();
         }
-      } catch (err: any) {
-        toast.error("Đã xảy ra lỗi kết nối, vui lòng thử lại.");
+      } catch (err: unknown) {
+        toast.error("Đã xảy ra lỗi kết nối máy chủ. Vui lòng thử lại sau.");
       }
     });
   };
@@ -80,18 +92,19 @@ export function LoginForm() {
   const handleQuickFill = (acc: QuickAccount) => {
     setEmail(acc.email);
     setPassword(acc.password);
+    setErrors({});
     toast.info(`Đã chọn tài khoản: ${acc.roleName}`, {
-      description: "Bấm 'Đăng Nhập' để tiếp tục.",
+      description: "Nhấn 'Đăng Nhập' để tiếp tục.",
       duration: 2000,
     });
   };
 
   return (
     <div className="w-full max-w-4xl mx-auto px-4 py-8 flex flex-col items-center justify-center min-h-screen">
-      {/* Master Card Container (Split Layout on Desktop, Hero on Mobile) */}
+      {/* Master Card Container */}
       <div className="w-full bg-white dark:bg-[#1A1A1E] rounded-3xl shadow-xl border border-gray-100 dark:border-[#2C2C30] overflow-hidden grid grid-cols-1 md:grid-cols-12 min-h-[560px]">
         
-        {/* Left Side: Brand Hero Panel (40% width on desktop) */}
+        {/* Left Side: Brand Hero Panel */}
         <div className="md:col-span-5 bg-[#1C1C24] dark:bg-[#121216] text-white p-8 sm:p-10 flex flex-col justify-between items-center text-center relative overflow-hidden">
           {/* Subtle decorative glow */}
           <div className="absolute -top-16 -left-16 w-48 h-48 rounded-full bg-[#694E96]/20 blur-2xl pointer-events-none" />
@@ -120,7 +133,7 @@ export function LoginForm() {
           {/* Middle Description */}
           <div className="relative z-10 my-6 max-w-xs">
             <p className="text-xs sm:text-sm text-gray-300 font-normal leading-relaxed">
-              Hệ thống quản trị nội bộ: Chấm công 3 nút linh hoạt, quản lý nhân sự & duyệt KPI Video tự động.
+              Nền tảng quản trị và vận hành doanh nghiệp ICYCUBE: Chấm công trực tuyến, quản lý nhân sự và đánh giá hiệu suất.
             </p>
           </div>
 
@@ -128,22 +141,22 @@ export function LoginForm() {
           <div className="relative z-10">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-gray-300 text-[11px] font-medium border border-white/10">
               <span className="w-1.5 h-1.5 rounded-full bg-[#F5BA41] animate-pulse" />
-              <span>Phiên bản v1.0 • Phase 1</span>
+              <span>Hệ thống nội bộ</span>
             </div>
           </div>
         </div>
 
-        {/* Right Side: Form Panel (60% width on desktop) */}
+        {/* Right Side: Form Panel */}
         <div className="md:col-span-7 p-8 sm:p-12 flex flex-col justify-center bg-white dark:bg-[#1A1A1E]">
           <div className="w-full max-w-md mx-auto space-y-6">
             
             {/* Header Title */}
             <div className="text-center space-y-1.5">
               <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white tracking-tight">
-                Welcome Back!
+                Đăng Nhập Hệ Thống
               </h1>
               <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">
-                Đăng nhập để tiếp tục vào hệ thống làm việc
+                Nhập thông tin tài khoản để tiếp tục vào không gian làm việc
               </p>
               <div className="flex items-center justify-center gap-1 pt-1">
                 <span className="w-2 h-2 rounded-full bg-[#694E96]" />
@@ -156,26 +169,47 @@ export function LoginForm() {
             <form onSubmit={handleLogin} className="space-y-4 pt-2">
               {/* Email Input */}
               <div className="space-y-1">
+                <label
+                  htmlFor="email"
+                  className="block text-xs font-medium text-gray-700 dark:text-gray-300"
+                >
+                  Email hoặc số điện thoại
+                </label>
                 <div className="relative flex items-center">
                   <div className="absolute left-4 flex items-center justify-center text-gray-400 pointer-events-none">
                     <Mail className="w-4 h-4" />
                   </div>
                   <input
                     id="email"
-                    type="email"
-                    placeholder="Email đăng nhập (ví dụ: admin@icy.vn)"
+                    type="text"
+                    placeholder="Email hoặc số điện thoại (vd: 0984123567)"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="w-full h-12 pl-11 pr-4 rounded-full border border-gray-200 dark:border-[#2E2E34] bg-gray-50/50 dark:bg-[#141418] text-sm text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#694E96] focus:border-transparent transition"
-                    autoComplete="email"
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      if (errors.email) setErrors((prev) => ({ ...prev, email: undefined }));
+                    }}
+                    className={`w-full h-12 pl-11 pr-4 rounded-full border ${
+                      errors.email
+                        ? "border-red-500 focus:ring-red-500"
+                        : "border-gray-200 dark:border-[#2E2E34] focus:ring-[#694E96]"
+                    } bg-gray-50/50 dark:bg-[#141418] text-sm text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:border-transparent transition`}
+                    autoComplete="username"
                     disabled={isPending}
-                    required
                   />
                 </div>
+                {errors.email && (
+                  <p className="text-xs text-red-500 pl-4 pt-0.5">{errors.email}</p>
+                )}
               </div>
 
               {/* Password Input */}
               <div className="space-y-1">
+                <label
+                  htmlFor="password"
+                  className="block text-xs font-medium text-gray-700 dark:text-gray-300"
+                >
+                  Mật khẩu
+                </label>
                 <div className="relative flex items-center">
                   <div className="absolute left-4 flex items-center justify-center text-gray-400 pointer-events-none">
                     <Lock className="w-4 h-4" />
@@ -183,23 +217,33 @@ export function LoginForm() {
                   <input
                     id="password"
                     type={showPassword ? "text" : "password"}
-                    placeholder="Mật khẩu"
+                    placeholder="Nhập mật khẩu của bạn"
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="w-full h-12 pl-11 pr-11 rounded-full border border-gray-200 dark:border-[#2E2E34] bg-gray-50/50 dark:bg-[#141418] text-sm text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#694E96] focus:border-transparent transition"
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      if (errors.password) setErrors((prev) => ({ ...prev, password: undefined }));
+                    }}
+                    className={`w-full h-12 pl-11 pr-11 rounded-full border ${
+                      errors.password
+                        ? "border-red-500 focus:ring-red-500"
+                        : "border-gray-200 dark:border-[#2E2E34] focus:ring-[#694E96]"
+                    } bg-gray-50/50 dark:bg-[#141418] text-sm text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:border-transparent transition`}
                     autoComplete="current-password"
                     disabled={isPending}
-                    required
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
                     className="absolute right-4 flex items-center justify-center text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition"
                     tabIndex={-1}
+                    aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
+                {errors.password && (
+                  <p className="text-xs text-red-500 pl-4 pt-0.5">{errors.password}</p>
+                )}
               </div>
 
               {/* Submit Button */}
@@ -219,41 +263,46 @@ export function LoginForm() {
               </Button>
             </form>
 
-            {/* Quick Test Accounts Panel */}
-            <div className="pt-4 border-t border-gray-100 dark:border-[#26262C]">
-              <p className="text-[11px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider text-center mb-2.5">
-                Chọn Nhanh Tài Khoản Test
-              </p>
-              <div className="grid grid-cols-3 gap-2">
-                {QUICK_ACCOUNTS.map((acc) => {
-                  const getIcon = () => {
-                    switch (acc.role) {
-                      case "ADMIN":
-                        return <ShieldCheck className="w-3.5 h-3.5 text-[#694E96]" />;
-                      case "STAFF_OFFLINE":
-                        return <UserCheck className="w-3.5 h-3.5 text-[#F5BA41]" />;
-                      case "STAFF_ONLINE":
-                        return <Globe className="w-3.5 h-3.5 text-[#A78EC6]" />;
-                    }
-                  };
+            {/* Development Quick Accounts Panel (Only in Dev Mode) */}
+            {isDev && (
+              <div className="pt-4 border-t border-gray-100 dark:border-[#26262C]">
+                <div className="flex items-center justify-center gap-1.5 mb-2.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                  <p className="text-[11px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
+                    Tài khoản thử nghiệm (Chế độ phát triển)
+                  </p>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {QUICK_ACCOUNTS.map((acc) => {
+                    const getIcon = () => {
+                      switch (acc.role) {
+                        case "ADMIN":
+                          return <ShieldCheck className="w-3.5 h-3.5 text-[#694E96]" />;
+                        case "STAFF_OFFLINE":
+                          return <UserCheck className="w-3.5 h-3.5 text-[#F5BA41]" />;
+                        case "STAFF_ONLINE":
+                          return <Globe className="w-3.5 h-3.5 text-[#A78EC6]" />;
+                      }
+                    };
 
-                  return (
-                    <button
-                      key={acc.role}
-                      type="button"
-                      onClick={() => handleQuickFill(acc)}
-                      className="p-2.5 rounded-xl border border-gray-200 dark:border-[#2E2E34] hover:border-[#694E96] dark:hover:border-[#A78EC6] bg-gray-50/70 dark:bg-[#141418] transition flex flex-col items-center justify-center text-center group"
-                    >
-                      <div className="flex items-center gap-1 text-xs font-semibold text-gray-800 dark:text-gray-200">
-                        {getIcon()}
-                        <span>{acc.roleName}</span>
-                      </div>
-                      <span className="text-[10px] text-gray-400 mt-0.5">{acc.subtitle}</span>
-                    </button>
-                  );
-                })}
+                    return (
+                      <button
+                        key={acc.role}
+                        type="button"
+                        onClick={() => handleQuickFill(acc)}
+                        className="p-2 rounded-xl border border-gray-200 dark:border-[#2E2E34] hover:border-[#694E96] dark:hover:border-[#A78EC6] bg-gray-50/70 dark:bg-[#141418] transition flex flex-col items-center justify-center text-center group"
+                      >
+                        <div className="flex items-center gap-1 text-xs font-semibold text-gray-800 dark:text-gray-200">
+                          {getIcon()}
+                          <span>{acc.roleName}</span>
+                        </div>
+                        <span className="text-[10px] text-gray-400 mt-0.5">{acc.subtitle}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
+            )}
 
           </div>
         </div>
@@ -262,7 +311,7 @@ export function LoginForm() {
 
       {/* Bottom Copyright */}
       <footer className="mt-6 text-center text-xs text-gray-400 dark:text-gray-600">
-        ICYCUBE Internal Workplace &copy; 2026. All rights reserved.
+        ICYCUBE Workplace Management &copy; 2026. All rights reserved.
       </footer>
     </div>
   );

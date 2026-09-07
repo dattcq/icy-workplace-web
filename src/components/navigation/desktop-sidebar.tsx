@@ -38,10 +38,10 @@ export function DesktopSidebar({ profile }: SidebarProps) {
 
   const staffOfflineNav = [
     {
-      title: "Chấm Công 3 Nút",
+      title: "Điểm Danh Ca Làm",
       href: "/staff/offline/timekeeping",
       icon: Clock,
-      description: "Vào ca, nghỉ trưa & tan ca",
+      description: "Ghi nhận vào ca, nghỉ trưa & tan ca",
     },
   ];
 
@@ -112,7 +112,7 @@ export function DesktopSidebar({ profile }: SidebarProps) {
             ICYCUBE v1.0
           </p>
           <p className="text-[10px] text-gray-400 mt-0.5">
-            Giai đoạn 1: Chấm công & Phân quyền
+            Quản trị nhân sự & chấm công
           </p>
         </div>
       </div>

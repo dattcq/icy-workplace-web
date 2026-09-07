@@ -12,3 +12,5 @@ export function getDefaultDashboardForRole(role?: UserRole): string {
       return "/login";
   }
 }
+
+export * from "./mock-data";

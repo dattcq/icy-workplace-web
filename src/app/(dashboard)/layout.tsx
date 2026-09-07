@@ -1,4 +1,4 @@
-import { getCurrentUser } from "@/app/actions/auth";
+import { getCurrentUser } from "@/features/auth/actions/auth-actions";
 import { Header } from "@/components/navigation/header";
 import { DesktopSidebar } from "@/components/navigation/desktop-sidebar";
 import { MobileBottomNav } from "@/components/navigation/mobile-bottom-nav";

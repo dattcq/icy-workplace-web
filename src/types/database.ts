@@ -15,6 +15,8 @@ export interface Profile {
   hourly_rate: number;
   avatar_url?: string | null;
   status: "ACTIVE" | "INACTIVE";
+  gender?: string | null;
+  address?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -62,17 +64,30 @@ export interface Database {
         Row: Profile;
         Insert: Partial<Profile> & { id: string; email: string; full_name: string; role: UserRole };
         Update: Partial<Profile>;
+        Relationships: [];
       };
       timekeeping: {
         Row: Timekeeping;
         Insert: Partial<Timekeeping> & { user_id: string; work_date: string };
         Update: Partial<Timekeeping>;
+        Relationships: [];
       };
       timekeeping_requests: {
         Row: TimekeepingRequest;
         Insert: Partial<TimekeepingRequest> & { user_id: string; request_type: RequestType; target_date: string; reason: string };
         Update: Partial<TimekeepingRequest>;
+        Relationships: [];
       };
     };
+    Views: Record<string, never>;
+    Functions: Record<string, never>;
+    Enums: {
+      user_role: UserRole;
+      timekeeping_status: TimekeepingStatus;
+      request_type: RequestType;
+      request_status: RequestStatus;
+    };
+    CompositeTypes: Record<string, never>;
   };
 }
+

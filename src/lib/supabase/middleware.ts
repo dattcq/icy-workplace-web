@@ -37,6 +37,7 @@ export async function updateSession(request: NextRequest) {
     pathname.startsWith("/_next") ||
     pathname.startsWith("/api/cron") ||
     pathname.startsWith("/logo-") ||
+    pathname.startsWith("/icycube_") ||
     pathname.includes(".") ||
     pathname === "/favicon.ico";
 
@@ -44,32 +45,9 @@ export async function updateSession(request: NextRequest) {
     return supabaseResponse;
   }
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
   const isAuthPage = pathname.startsWith("/login");
 
-  // 1. Unauthenticated users -> Redirect to /login
-  if (!user) {
-    if (!isAuthPage) {
-      const url = request.nextUrl.clone();
-      url.pathname = "/login";
-      return NextResponse.redirect(url);
-    }
-    return supabaseResponse;
-  }
-
-  // 2. Authenticated users -> Fetch Profile to determine Role
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role, status")
-    .eq("id", user.id)
-    .single();
-
-  const role: UserRole =
-    (profile as unknown as { role?: UserRole } | null)?.role || "STAFF_OFFLINE";
-
+  // Helper điều hướng theo vai trò
   const getDashboardUrl = (userRole: UserRole): string => {
     switch (userRole) {
       case "ADMIN":
@@ -83,27 +61,110 @@ export async function updateSession(request: NextRequest) {
     }
   };
 
-  // If user is logged in and visits /login or root / -> Redirect to their role dashboard
-  if (isAuthPage || pathname === "/") {
-    const url = request.nextUrl.clone();
-    url.pathname = getDashboardUrl(role);
-    return NextResponse.redirect(url);
+  // ==========================================
+  // 1. MOCK MODE (Chạy Offline không qua Supabase)
+  // ==========================================
+  if (process.env.NEXT_PUBLIC_USE_MOCK === "true") {
+    const mockSession = request.cookies.get("icy_mock_session")?.value;
+
+    // A. Chưa đăng nhập
+    if (!mockSession) {
+      if (!isAuthPage) {
+        const url = request.nextUrl.clone();
+        url.pathname = "/login";
+        return NextResponse.redirect(url);
+      }
+      return supabaseResponse;
+    }
+
+    // B. Đã đăng nhập -> Xác định vai trò từ mock session
+    let role: UserRole = "STAFF_OFFLINE";
+    if (mockSession === "mock-admin-001") {
+      role = "ADMIN";
+    } else if (mockSession === "mock-online-003") {
+      role = "STAFF_ONLINE";
+    }
+
+    // C. Đang ở /login hoặc / -> Chuyển về Dashboard tương ứng
+    if (isAuthPage || pathname === "/") {
+      const url = request.nextUrl.clone();
+      url.pathname = getDashboardUrl(role);
+      return NextResponse.redirect(url);
+    }
+
+    // D. RBAC Guards: Chặn truy cập trái quyền
+    if (pathname.startsWith("/admin") && role !== "ADMIN") {
+      const url = request.nextUrl.clone();
+      url.pathname = getDashboardUrl(role);
+      return NextResponse.redirect(url);
+    }
+
+    if (pathname.startsWith("/staff/offline") && role === "STAFF_ONLINE") {
+      const url = request.nextUrl.clone();
+      url.pathname = "/staff/online/dashboard";
+      return NextResponse.redirect(url);
+    }
+
+    return supabaseResponse;
   }
 
-  // 3. RBAC Role Guards
-  // Only ADMIN can access /admin routes
-  if (pathname.startsWith("/admin") && role !== "ADMIN") {
-    const url = request.nextUrl.clone();
-    url.pathname = getDashboardUrl(role);
-    return NextResponse.redirect(url);
+  // ==========================================
+  // 2. SUPABASE CLOUD MODE (Chạy với Supabase thật)
+  // ==========================================
+  try {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    // 1. Unauthenticated users -> Redirect to /login
+    if (!user) {
+      if (!isAuthPage) {
+        const url = request.nextUrl.clone();
+        url.pathname = "/login";
+        return NextResponse.redirect(url);
+      }
+      return supabaseResponse;
+    }
+
+    // 2. Authenticated users -> Fetch Profile to determine Role
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("role, status")
+      .eq("id", user.id)
+      .single();
+
+    const role: UserRole =
+      (profile as unknown as { role?: UserRole } | null)?.role || "STAFF_OFFLINE";
+
+    // If user is logged in and visits /login or root / -> Redirect to their role dashboard
+    if (isAuthPage || pathname === "/") {
+      const url = request.nextUrl.clone();
+      url.pathname = getDashboardUrl(role);
+      return NextResponse.redirect(url);
+    }
+
+    // 3. RBAC Role Guards
+    if (pathname.startsWith("/admin") && role !== "ADMIN") {
+      const url = request.nextUrl.clone();
+      url.pathname = getDashboardUrl(role);
+      return NextResponse.redirect(url);
+    }
+
+    if (pathname.startsWith("/staff/offline") && role === "STAFF_ONLINE") {
+      const url = request.nextUrl.clone();
+      url.pathname = "/staff/online/dashboard";
+      return NextResponse.redirect(url);
+    }
+
+    return supabaseResponse;
+  } catch (error) {
+    // Nếu Supabase ngắt kết nối trong mode thật, fallback an toàn về login
+    if (!isAuthPage) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/login";
+      return NextResponse.redirect(url);
+    }
+    return supabaseResponse;
   }
 
-  // STAFF_ONLINE cannot access /staff/offline timekeeping
-  if (pathname.startsWith("/staff/offline") && role === "STAFF_ONLINE") {
-    const url = request.nextUrl.clone();
-    url.pathname = "/staff/online/dashboard";
-    return NextResponse.redirect(url);
-  }
-
-  return supabaseResponse;
 }
