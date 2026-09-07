@@ -5,6 +5,7 @@ import type { Timekeeping, TimekeepingStatus } from "@/types/database";
 import { History, Search, Filter, X, RotateCcw } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { formatTimeVN } from "../utils/time-format";
 
 interface TimekeepingHistoryWidgetProps {
   history: Timekeeping[];
@@ -264,9 +265,9 @@ export function TimekeepingHistoryWidget({
                 const isToday = item.work_date === todayIso;
                 const lunchStr =
                   item.lunch_start_at && item.lunch_end_at
-                    ? `${item.lunch_start_at.slice(0, 5)} - ${item.lunch_end_at.slice(0, 5)}`
+                    ? `${formatTimeVN(item.lunch_start_at)} - ${formatTimeVN(item.lunch_end_at)}`
                     : item.lunch_start_at
-                    ? `${item.lunch_start_at.slice(0, 5)} - ...`
+                    ? `${formatTimeVN(item.lunch_start_at)} - ...`
                     : "--:--";
 
                 return (
@@ -289,13 +290,13 @@ export function TimekeepingHistoryWidget({
                       </div>
                     </td>
                     <td className="py-3.5 px-4 font-mono text-gray-700 dark:text-gray-300">
-                      {item.check_in_at ? item.check_in_at.slice(0, 5) : "--:--"}
+                      {formatTimeVN(item.check_in_at)}
                     </td>
                     <td className="py-3.5 px-4 font-mono text-gray-700 dark:text-gray-300">
                       {lunchStr}
                     </td>
                     <td className="py-3.5 px-4 font-mono text-gray-700 dark:text-gray-300">
-                      {item.check_out_at ? item.check_out_at.slice(0, 5) : "--:--"}
+                      {formatTimeVN(item.check_out_at)}
                     </td>
                     <td className="py-3.5 px-4 font-semibold text-gray-900 dark:text-white">
                       {formatWorkDuration(item, isToday)}

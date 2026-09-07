@@ -504,6 +504,7 @@ export function StaffListTable({ currentAdminProfile }: StaffListTableProps) {
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
         onSuccess={() => loadStaff()}
+        existingPhones={staffList.map((s) => s.phone || "").filter(Boolean)}
       />
 
       {/* Modal Import Excel */}

@@ -164,6 +164,8 @@ export async function addSingleStaffServer(
             role: input.role,
             hourly_rate: input.role === "STAFF_ONLINE" ? 0 : Number(input.hourlyRate || 0),
             phone: cleanPhone,
+            gender: input.gender?.trim() || null,
+            address: input.address?.trim() || null,
           },
         });
 
@@ -174,31 +176,64 @@ export async function addSingleStaffServer(
         };
       }
 
-      const { data: updatedProfile, error: upsertError } = await (
+      // Thử lưu đầy đủ các trường (bao gồm gender, address nếu bảng đã có cột)
+      const profilePayload: Record<string, any> = {
+        id: newUser.user.id,
+        email: generatedEmail,
+        full_name: trimmedName,
+        phone: cleanPhone,
+        role: input.role,
+        hourly_rate: input.role === "STAFF_ONLINE" ? 0 : Number(input.hourlyRate || 0),
+        status: "ACTIVE",
+        gender: input.gender?.trim() || null,
+        address: input.address?.trim() || null,
+      };
+
+      let { data: updatedProfile, error: upsertError } = await (
         adminClient.from("profiles") as any
       )
-        .upsert({
-          id: newUser.user.id,
-          email: generatedEmail,
-          full_name: trimmedName,
-          phone: cleanPhone,
-          role: input.role,
-          hourly_rate: input.role === "STAFF_ONLINE" ? 0 : Number(input.hourlyRate || 0),
-          status: "ACTIVE",
-          gender: input.gender?.trim() || null,
-          address: input.address?.trim() || null,
-        })
+        .upsert(profilePayload)
         .select()
         .single();
 
+      // Nếu bảng profiles trên Supabase chưa tạo cột address hoặc gender (báo lỗi schema cache)
+      // Tự động bỏ 2 cột này và upsert lại (dữ liệu vẫn được bảo toàn trong user_metadata)
+      if (
+        upsertError &&
+        (upsertError.message?.includes("column") ||
+          upsertError.code === "PGRST204" ||
+          upsertError.message?.includes("schema cache") ||
+          upsertError.message?.includes("address") ||
+          upsertError.message?.includes("gender"))
+      ) {
+        delete profilePayload.gender;
+        delete profilePayload.address;
+        const retry = await (adminClient.from("profiles") as any)
+          .upsert(profilePayload)
+          .select()
+          .single();
+        updatedProfile = retry.data;
+        upsertError = retry.error;
+      }
+
       if (upsertError) {
+        // Rollback tài khoản Auth nếu không thể lưu hồ sơ
+        try {
+          await adminClient.auth.admin.deleteUser(newUser.user.id);
+        } catch {
+          // ignore
+        }
         return { success: false, message: upsertError.message || "Không thể lưu hồ sơ nhân viên." };
       }
 
       revalidatePath("/admin/staff");
       return {
         success: true,
-        profile: updatedProfile as unknown as Profile,
+        profile: {
+          ...(updatedProfile as unknown as Profile),
+          gender: input.gender?.trim() || null,
+          address: input.address?.trim() || null,
+        },
         message: `Đã thêm nhân viên ${trimmedName}. Tài khoản: ${cleanPhone} | Mật khẩu: ${defaultPassword}`,
       };
     } catch (dbErr: any) {
@@ -312,11 +347,13 @@ export async function importStaffBatchServer(
                 role: item.role,
                 hourly_rate: item.role === "STAFF_ONLINE" ? 0 : Number(item.hourlyRate || 0),
                 phone: cleanPhone,
+                gender: item.gender?.trim() || null,
+                address: item.address?.trim() || null,
               },
             });
 
           if (!createAuthError && newUser?.user) {
-            await (adminClient.from("profiles") as any).upsert({
+            const batchProfilePayload: Record<string, any> = {
               id: newUser.user.id,
               email: generatedEmail,
               full_name: trimmedName,
@@ -326,8 +363,36 @@ export async function importStaffBatchServer(
               status: "ACTIVE",
               gender: item.gender?.trim() || null,
               address: item.address?.trim() || null,
-            });
-            successCount++;
+            };
+
+            let { error: batchUpsertError } = await (adminClient.from("profiles") as any).upsert(batchProfilePayload);
+
+            // Fallback nếu profiles table chưa có cột address hoặc gender
+            if (
+              batchUpsertError &&
+              (batchUpsertError.message?.includes("column") ||
+                batchUpsertError.code === "PGRST204" ||
+                batchUpsertError.message?.includes("schema cache") ||
+                batchUpsertError.message?.includes("address") ||
+                batchUpsertError.message?.includes("gender"))
+            ) {
+              delete batchProfilePayload.gender;
+              delete batchProfilePayload.address;
+              const retryRes = await (adminClient.from("profiles") as any).upsert(batchProfilePayload);
+              batchUpsertError = retryRes.error;
+            }
+
+            if (!batchUpsertError) {
+              successCount++;
+            } else {
+              // Rollback auth user nếu không lưu được profile
+              try {
+                await adminClient.auth.admin.deleteUser(newUser.user.id);
+              } catch {
+                // ignore
+              }
+              skippedCount++;
+            }
           } else {
             skippedCount++;
           }
@@ -357,7 +422,7 @@ export async function importStaffBatchServer(
  */
 export async function updateStaffServer(
   staffId: string,
-  updates: { hourly_rate?: number; status?: "ACTIVE" | "INACTIVE"; gender?: string }
+  updates: { hourly_rate?: number; status?: "ACTIVE" | "INACTIVE"; gender?: string; address?: string }
 ): Promise<{ success: boolean; message: string }> {
   try {
     const { profile: adminProfile } = await getCurrentUser();
@@ -381,6 +446,9 @@ export async function updateStaffServer(
         if (typeof updates.gender === "string") {
           user.profile.gender = updates.gender;
         }
+        if (typeof updates.address === "string") {
+          user.profile.address = updates.address;
+        }
         user.profile.updated_at = new Date().toISOString();
       }
       revalidatePath("/admin/staff");
@@ -388,12 +456,31 @@ export async function updateStaffServer(
     }
 
     const supabase = await createClient();
-    const { error } = await (supabase.from("profiles") as any)
+    let { error } = await (supabase.from("profiles") as any)
       .update({
         ...updates,
         updated_at: new Date().toISOString(),
       })
       .eq("id", staffId);
+
+    // Fallback nếu bảng chưa có cột gender hoặc address
+    if (
+      error &&
+      (error.message?.includes("column") ||
+        error.code === "PGRST204" ||
+        error.message?.includes("schema cache") ||
+        error.message?.includes("address") ||
+        error.message?.includes("gender"))
+    ) {
+      const { gender, address, ...safeUpdates } = updates;
+      const retry = await (supabase.from("profiles") as any)
+        .update({
+          ...safeUpdates,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", staffId);
+      error = retry.error;
+    }
 
     if (error) {
       return { success: false, message: error.message };

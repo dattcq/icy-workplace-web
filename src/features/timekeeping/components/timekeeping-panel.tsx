@@ -14,6 +14,8 @@ import { TimekeepingActionWidget } from "./timekeeping-action-widget";
 import { TimekeepingHistoryWidget } from "./timekeeping-history-widget";
 import { CompactFloatingClock } from "./compact-floating-clock";
 
+import { formatTimeVN } from "../utils/time-format";
+
 interface TimekeepingPanelProps {
   profile: Profile | null;
   initialRecord?: Timekeeping | null;
@@ -58,16 +60,16 @@ export function TimekeepingPanel({ profile }: TimekeepingPanelProps) {
       const todayRecord = list.find((r) => r.work_date === todayIso);
       if (todayRecord) {
         if (todayRecord.check_in_at) {
-          setCheckInTime(todayRecord.check_in_at.slice(0, 5));
+          setCheckInTime(formatTimeVN(todayRecord.check_in_at));
         }
         if (todayRecord.lunch_start_at) {
-          setLunchStartTime(todayRecord.lunch_start_at.slice(0, 5));
+          setLunchStartTime(formatTimeVN(todayRecord.lunch_start_at));
         }
         if (todayRecord.lunch_end_at) {
-          setLunchEndTime(todayRecord.lunch_end_at.slice(0, 5));
+          setLunchEndTime(formatTimeVN(todayRecord.lunch_end_at));
         }
         if (todayRecord.check_out_at) {
-          setCheckOutTime(todayRecord.check_out_at.slice(0, 5));
+          setCheckOutTime(formatTimeVN(todayRecord.check_out_at));
         }
 
         if (todayRecord.check_out_at) {
@@ -219,16 +221,16 @@ export function TimekeepingPanel({ profile }: TimekeepingPanelProps) {
       const res = await undoShiftActionServer();
       if (res.success && res.record) {
         setCheckInTime(
-          res.record.check_in_at ? res.record.check_in_at.slice(0, 5) : null
+          res.record.check_in_at ? formatTimeVN(res.record.check_in_at) : null
         );
         setLunchStartTime(
-          res.record.lunch_start_at ? res.record.lunch_start_at.slice(0, 5) : null
+          res.record.lunch_start_at ? formatTimeVN(res.record.lunch_start_at) : null
         );
         setLunchEndTime(
-          res.record.lunch_end_at ? res.record.lunch_end_at.slice(0, 5) : null
+          res.record.lunch_end_at ? formatTimeVN(res.record.lunch_end_at) : null
         );
         setCheckOutTime(
-          res.record.check_out_at ? res.record.check_out_at.slice(0, 5) : null
+          res.record.check_out_at ? formatTimeVN(res.record.check_out_at) : null
         );
 
         // Tính lại shiftStatus

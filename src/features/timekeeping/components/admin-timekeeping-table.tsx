@@ -22,6 +22,7 @@ import {
   getPendingRequestsServer,
   reviewRequestServer,
 } from "../actions/timekeeping-actions";
+import { formatTimeVN } from "../utils/time-format";
 
 export interface AttendanceRecordItem {
   id: string;
@@ -85,9 +86,9 @@ export function AdminTimekeepingTable() {
       const mapped: AttendanceRecordItem[] = records.map((r) => {
         let lunchStr = "--:--";
         if (r.lunch_start_at && r.lunch_end_at) {
-          lunchStr = `${r.lunch_start_at.slice(0, 5)} - ${r.lunch_end_at.slice(0, 5)}`;
+          lunchStr = `${formatTimeVN(r.lunch_start_at)} - ${formatTimeVN(r.lunch_end_at)}`;
         } else if (r.lunch_start_at) {
-          lunchStr = `${r.lunch_start_at.slice(0, 5)} - ...`;
+          lunchStr = `${formatTimeVN(r.lunch_start_at)} - ...`;
         }
 
         return {
@@ -96,9 +97,9 @@ export function AdminTimekeepingTable() {
           fullName: r.profile?.full_name || "Nhân viên",
           email: r.profile?.email || "",
           date: r.work_date,
-          checkInAt: r.check_in_at ? r.check_in_at.slice(0, 5) : "--:--",
+          checkInAt: formatTimeVN(r.check_in_at),
           lunchAt: lunchStr,
-          checkOutAt: r.check_out_at ? r.check_out_at.slice(0, 5) : null,
+          checkOutAt: r.check_out_at ? formatTimeVN(r.check_out_at) : null,
           totalMinutes: r.total_work_minutes || 0,
           status: r.status,
         };
@@ -566,10 +567,10 @@ export function AdminTimekeepingTable() {
                         </td>
                         <td className="py-3.5 px-4 font-mono text-xs whitespace-nowrap">
                           {req.requested_check_in && (
-                            <p className="text-emerald-600">Vào: {req.requested_check_in}</p>
+                            <p className="text-emerald-600">Vào: {formatTimeVN(req.requested_check_in)}</p>
                           )}
                           {req.requested_check_out && (
-                            <p className="text-blue-600">Tan: {req.requested_check_out}</p>
+                            <p className="text-blue-600">Tan: {formatTimeVN(req.requested_check_out)}</p>
                           )}
                           {!req.requested_check_in && !req.requested_check_out && "--"}
                         </td>

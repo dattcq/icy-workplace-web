@@ -372,10 +372,27 @@ export const TimekeepingService = {
     // SUPABASE MODE
     const supabase = await createClient();
     const updatePayload: Record<string, any> = {};
-    if (action === "CHECK_IN") updatePayload.check_in_at = timeStr;
-    if (action === "LUNCH_START") updatePayload.lunch_start_at = timeStr;
-    if (action === "LUNCH_END") updatePayload.lunch_end_at = timeStr;
-    if (action === "CHECK_OUT") updatePayload.check_out_at = timeStr;
+    const nowIso = new Date().toISOString();
+    const displayTime = new Date().toLocaleTimeString("vi-VN", {
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: "Asia/Ho_Chi_Minh",
+    });
+
+    let message = "Ghi nhận chấm công thành công";
+    if (action === "CHECK_IN") {
+      updatePayload.check_in_at = nowIso;
+      message = `Đã ghi nhận vào ca làm việc lúc ${displayTime}`;
+    } else if (action === "LUNCH_START") {
+      updatePayload.lunch_start_at = nowIso;
+      message = `Đã ghi nhận bắt đầu nghỉ trưa lúc ${displayTime}`;
+    } else if (action === "LUNCH_END") {
+      updatePayload.lunch_end_at = nowIso;
+      message = `Đã ghi nhận kết thúc nghỉ trưa lúc ${displayTime}`;
+    } else if (action === "CHECK_OUT") {
+      updatePayload.check_out_at = nowIso;
+      message = `Đã ghi nhận tan ca lúc ${displayTime}`;
+    }
 
     const { data, error } = await (supabase.from("timekeeping") as any)
       .upsert({
@@ -390,7 +407,7 @@ export const TimekeepingService = {
     return {
       success: true,
       record: data as Timekeeping,
-      message: "Ghi nhận chấm công thành công",
+      message,
     };
   },
 
@@ -494,12 +511,19 @@ export const TimekeepingService = {
     }
 
     const supabase = await createClient();
+    const formatReqTime = (t?: string | null) => {
+      if (!t) return null;
+      if (t.includes("T")) return t;
+      const clean = t.trim().slice(0, 5);
+      return `${payload.targetDate}T${clean}:00+07:00`;
+    };
+
     const { error } = await (supabase.from("timekeeping_requests") as any).insert({
       user_id: payload.userId,
       request_type: payload.requestType,
       target_date: payload.targetDate,
-      requested_check_in: payload.requestedCheckIn || null,
-      requested_check_out: payload.requestedCheckOut || null,
+      requested_check_in: formatReqTime(payload.requestedCheckIn),
+      requested_check_out: formatReqTime(payload.requestedCheckOut),
       reason: payload.reason,
       status: "PENDING",
     });
@@ -613,7 +637,7 @@ export const TimekeepingService = {
     const ids = recordsList.map((r: any) => r.id);
     const { error: updateErr } = await (supabase.from("timekeeping") as any)
       .update({
-        check_out_at: "23:59:00",
+        check_out_at: `${todayStr}T23:59:00+07:00`,
         is_auto_closed: true,
         status: "PENDING_APPROVAL",
         notes: "Hệ thống tự động đóng ca lúc 23:59.",

@@ -14,15 +14,17 @@ import {
 import { toast } from "sonner";
 import { UserPlus, User, Phone, DollarSign, MapPin, Mail, KeyRound, Check } from "lucide-react";
 import { addSingleStaffServer, type CreateStaffInput } from "../actions/staff-actions";
+import { normalizePhoneNumber, isValidVietnamesePhone } from "../utils/excel-helper";
 import { formatVND } from "@/lib/utils";
 
 interface AddStaffModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: (newStaff: Profile) => void;
+  existingPhones?: string[];
 }
 
-export function AddStaffModal({ isOpen, onClose, onSuccess }: AddStaffModalProps) {
+export function AddStaffModal({ isOpen, onClose, onSuccess, existingPhones = [] }: AddStaffModalProps) {
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [role, setRole] = useState<UserRole>("STAFF_OFFLINE");
@@ -32,7 +34,10 @@ export function AddStaffModal({ isOpen, onClose, onSuccess }: AddStaffModalProps
   const [email, setEmail] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const cleanPhone = phone.trim().replace(/\s+/g, "");
+  const cleanPhone = normalizePhoneNumber(phone);
+  const isDuplicatePhone = Boolean(
+    cleanPhone && existingPhones.map((p) => normalizePhoneNumber(p)).includes(cleanPhone)
+  );
   const defaultPassword = cleanPhone ? `icy@${cleanPhone}` : "icy@<SĐT>";
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -49,8 +54,12 @@ export function AddStaffModal({ isOpen, onClose, onSuccess }: AddStaffModalProps
       toast.error(`Số điện thoại phải có đúng 10 chữ số (hiện tại: ${cleanPhone.length} số).`);
       return;
     }
-    if (!cleanPhone.startsWith("0")) {
-      toast.error("Số điện thoại hợp lệ phải bắt đầu bằng chữ số 0.");
+    if (!isValidVietnamesePhone(cleanPhone)) {
+      toast.error(`Số điện thoại "${cleanPhone}" không hợp lệ. Vui lòng nhập đúng 10 chữ số bắt đầu bằng 0 (ví dụ: 0984123567).`);
+      return;
+    }
+    if (isDuplicatePhone) {
+      toast.error(`Số điện thoại ${cleanPhone} đã tồn tại trong hệ thống (thuộc nhân viên khác).`);
       return;
     }
 
@@ -153,17 +162,21 @@ export function AddStaffModal({ isOpen, onClose, onSuccess }: AddStaffModalProps
                 <span>Số Điện Thoại (*) (Dùng làm Username)</span>
               </label>
               {cleanPhone && (
-                <span
-                  className={`text-[11px] font-mono font-medium ${
-                    cleanPhone.length === 10
-                      ? "text-emerald-600 dark:text-emerald-400"
-                      : "text-amber-600 dark:text-amber-400"
-                  }`}
-                >
-                  {cleanPhone.length === 10
-                    ? "✓ Đủ 10 số"
-                    : `${cleanPhone.length}/10 số`}
-                </span>
+                <div className="flex items-center gap-1.5 text-[11px] font-mono">
+                  {isDuplicatePhone ? (
+                    <span className="text-red-600 dark:text-red-400 font-semibold">
+                      ⚠ Đã có trong hệ thống!
+                    </span>
+                  ) : cleanPhone.length === 10 ? (
+                    <span className="text-emerald-600 dark:text-emerald-400 font-medium">
+                      ✓ Đủ 10 số
+                    </span>
+                  ) : (
+                    <span className="text-amber-600 dark:text-amber-400 font-medium">
+                      {cleanPhone.length}/10 số
+                    </span>
+                  )}
+                </div>
               )}
             </div>
             <input

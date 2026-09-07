@@ -9,6 +9,7 @@ export interface ImportedStaffItem {
   hourlyRate: number;
   gender?: string;
   address?: string;
+  email?: string;
 }
 
 export interface ParseExcelResult {
@@ -98,6 +99,7 @@ export async function downloadStaffTemplateExcel(): Promise<void> {
     { key: "hourlyRate", width: 24 }, // D: Mức Lương Giờ
     { key: "gender", width: 16 },     // E: Giới Tính (Dropdown)
     { key: "address", width: 38 },    // F: Địa Chỉ
+    { key: "email", width: 32 },      // G: Email Công Việc (Tùy chọn)
   ];
 
   // Cài đặt mặc định cột B (Số Điện Thoại) là định dạng Văn bản (Text - '@')
@@ -105,7 +107,7 @@ export async function downloadStaffTemplateExcel(): Promise<void> {
   wsData.getColumn(2).numFmt = "@";
 
   // 1. Tiêu đề lớn dòng 1
-  wsData.mergeCells("A1:F1");
+  wsData.mergeCells("A1:G1");
   const titleCell = wsData.getCell("A1");
   titleCell.value = "DANH SÁCH NHÂN SỰ CẦN IMPORT - HỆ THỐNG ICYCUBE";
   titleCell.font = { name: "Calibri", size: 14, bold: true, color: { argb: "FFFFFF" } };
@@ -114,7 +116,7 @@ export async function downloadStaffTemplateExcel(): Promise<void> {
   wsData.getRow(1).height = 34;
 
   // 2. Phụ đề dòng 2
-  wsData.mergeCells("A2:F2");
+  wsData.mergeCells("A2:G2");
   const subTitleCell = wsData.getCell("A2");
   subTitleCell.value = "(*) Bắt buộc điền Họ Tên & SĐT. Nhập liệu nhân viên từ DÒNG 5 trở đi. SĐT giữ nguyên số 0 ở đầu.";
   subTitleCell.font = { name: "Calibri", size: 10, italic: true, color: { argb: THEME.primaryPurple } };
@@ -134,6 +136,7 @@ export async function downloadStaffTemplateExcel(): Promise<void> {
     "Mức Lương Giờ (VNĐ)",
     "Giới Tính",
     "Địa Chỉ",
+    "Email Công Việc (Tùy chọn)",
   ];
   headerRow.height = 28;
   headerRow.eachCell((cell) => {
@@ -145,9 +148,9 @@ export async function downloadStaffTemplateExcel(): Promise<void> {
 
   // 5. Ba hàng dữ liệu mẫu chuẩn (Dòng 5, 6, 7) - Giá trị SĐT được ép kiểu String chuẩn
   const sampleData = [
-    ["Nguyễn Văn An", "0984123567", "NV Văn Phòng", 35000, "Nam", "Số 12 Cầu Giấy, Hà Nội"],
-    ["Trần Thị Mai", "0912345678", "NV Từ Xa", 0, "Nữ", "Quận 1, TP. Hồ Chí Minh"],
-    ["Lê Hoàng Nam", "0978999888", "NV Văn Phòng", 40000, "Nam", "Hải Châu, Đà Nẵng"],
+    ["Nguyễn Văn An", "0984123567", "NV Văn Phòng", 35000, "Nam", "Số 12 Cầu Giấy, Hà Nội", "an.nguyen@icy.vn"],
+    ["Trần Thị Mai", "0912345678", "NV Từ Xa", 0, "Nữ", "Quận 1, TP. Hồ Chí Minh", "mai.tran@icy.vn"],
+    ["Lê Hoàng Nam", "0978999888", "NV Văn Phòng", 40000, "Nam", "Hải Châu, Đà Nẵng", "nam.le@icy.vn"],
   ];
 
   sampleData.forEach((item, idx) => {
@@ -162,7 +165,7 @@ export async function downloadStaffTemplateExcel(): Promise<void> {
         // Cột SĐT: định dạng Văn bản (@) và kiểu String
         cell.numFmt = "@";
         cell.alignment = { vertical: "middle", horizontal: "center" };
-      } else if (colNumber === 1 || colNumber === 6) {
+      } else if (colNumber === 1 || colNumber === 6 || colNumber === 7) {
         cell.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
       } else if (colNumber === 4) {
         cell.alignment = { vertical: "middle", horizontal: "right", indent: 1 };
@@ -260,6 +263,7 @@ export async function downloadStaffTemplateExcel(): Promise<void> {
     ["Mức Lương Giờ", "TÙY CHỌN", "Số tiền (VNĐ/giờ)", "Chỉ áp dụng với NV Văn phòng để tính lương chấm công."],
     ["Giới Tính", "TÙY CHỌN", "Nam / Nữ / Khác", "Chọn từ menu thả xuống."],
     ["Địa Chỉ", "TÙY CHỌN", "Văn bản (Text)", "Nơi ở, chi nhánh hoặc khu vực làm việc."],
+    ["Email Công Việc", "TÙY CHỌN", "Email (Text)", "Để trống hệ thống sẽ tự sinh theo cú pháp: <SĐT>@icy.vn."],
   ];
 
   guideRowsData.forEach((rowItem, idx) => {
@@ -285,13 +289,13 @@ export async function downloadStaffTemplateExcel(): Promise<void> {
     });
   });
 
-  wsGuide.mergeCells("B12:E12");
-  const authBoxHeader = wsGuide.getCell("B12");
+  wsGuide.mergeCells("B13:E13");
+  const authBoxHeader = wsGuide.getCell("B13");
   authBoxHeader.value = "CHÍNH SÁCH TỰ ĐỘNG CẤP TÀI KHOẢN ĐĂNG NHẬP SAU KHI IMPORT";
   authBoxHeader.font = { name: "Calibri", size: 11, bold: true, color: { argb: THEME.primaryPurple } };
   authBoxHeader.fill = { type: "pattern", pattern: "solid", fgColor: { argb: THEME.lightPurple } };
   authBoxHeader.alignment = { vertical: "middle", indent: 1 };
-  wsGuide.getRow(12).height = 26;
+  wsGuide.getRow(13).height = 26;
 
   const authRules = [
     "• Định danh duy nhất: Mỗi nhân viên gắn với 1 Số Điện Thoại duy nhất (không được trùng lặp).",
@@ -301,7 +305,7 @@ export async function downloadStaffTemplateExcel(): Promise<void> {
   ];
 
   authRules.forEach((rule, idx) => {
-    const rowNum = 13 + idx;
+    const rowNum = 14 + idx;
     wsGuide.mergeCells(`B${rowNum}:E${rowNum}`);
     const c = wsGuide.getCell(`B${rowNum}`);
     c.value = rule;
@@ -494,6 +498,7 @@ export async function parseStaffExcelFile(
           const rawHourlyRate = Number(row[3]) || 0;
           const rawGender = String(row[4] || "").trim();
           const rawAddress = String(row[5] || "").trim();
+          const rawEmail = String(row[6] || "").trim();
 
           // Chuẩn hóa vai trò
           let role: UserRole = "STAFF_OFFLINE";
@@ -514,6 +519,7 @@ export async function parseStaffExcelFile(
             hourlyRate: role === "STAFF_ONLINE" ? 0 : Math.max(0, rawHourlyRate),
             gender: rawGender || undefined,
             address: rawAddress || undefined,
+            email: rawEmail || undefined,
           });
         }
 

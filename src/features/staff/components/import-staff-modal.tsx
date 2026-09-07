@@ -265,6 +265,7 @@ export function ImportStaffModal({
                       <th className="py-2 px-3">Lương Giờ</th>
                       <th className="py-2 px-3">Giới Tính</th>
                       <th className="py-2 px-3">Địa Chỉ</th>
+                      <th className="py-2 px-3">Email</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100 dark:divide-[#262626]">
@@ -299,6 +300,9 @@ export function ImportStaffModal({
                         <td className="py-2 px-3 text-gray-500">{item.gender || "--"}</td>
                         <td className="py-2 px-3 text-gray-500 max-w-[120px] truncate">
                           {item.address || "--"}
+                        </td>
+                        <td className="py-2 px-3 text-gray-500 max-w-[140px] truncate">
+                          {item.email || `${item.phone}@icy.vn`}
                         </td>
                       </tr>
                     ))}
