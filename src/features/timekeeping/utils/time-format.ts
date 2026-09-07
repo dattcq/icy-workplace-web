@@ -35,3 +35,11 @@ export function formatDateVN(dateStr?: string | null): string {
   }
   return dateStr;
 }
+
+/**
+ * Lấy ngày hôm nay định dạng YYYY-MM-DD chuẩn múi giờ Việt Nam (GMT+7)
+ */
+export function getTodayDateVN(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
+}
+

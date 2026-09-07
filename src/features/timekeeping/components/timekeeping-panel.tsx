@@ -14,7 +14,7 @@ import { TimekeepingActionWidget } from "./timekeeping-action-widget";
 import { TimekeepingHistoryWidget } from "./timekeeping-history-widget";
 import { CompactFloatingClock } from "./compact-floating-clock";
 
-import { formatTimeVN } from "../utils/time-format";
+import { formatTimeVN, getTodayDateVN } from "../utils/time-format";
 
 interface TimekeepingPanelProps {
   profile: Profile | null;
@@ -48,7 +48,7 @@ export function TimekeepingPanel({ profile }: TimekeepingPanelProps) {
   const [isCompactClockVisible, setIsCompactClockVisible] = useState(false);
   const actionCardRef = useRef<HTMLDivElement>(null);
 
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = getTodayDateVN();
 
   // Tải lịch sử chấm công & đồng bộ trạng thái ca hôm nay nếu có
   const loadHistory = async () => {
@@ -219,28 +219,37 @@ export function TimekeepingPanel({ profile }: TimekeepingPanelProps) {
     setIsProcessing(true);
     try {
       const res = await undoShiftActionServer();
-      if (res.success && res.record) {
-        setCheckInTime(
-          res.record.check_in_at ? formatTimeVN(res.record.check_in_at) : null
-        );
-        setLunchStartTime(
-          res.record.lunch_start_at ? formatTimeVN(res.record.lunch_start_at) : null
-        );
-        setLunchEndTime(
-          res.record.lunch_end_at ? formatTimeVN(res.record.lunch_end_at) : null
-        );
-        setCheckOutTime(
-          res.record.check_out_at ? formatTimeVN(res.record.check_out_at) : null
-        );
+      if (res.success) {
+        if (res.record) {
+          setCheckInTime(
+            res.record.check_in_at ? formatTimeVN(res.record.check_in_at) : null
+          );
+          setLunchStartTime(
+            res.record.lunch_start_at ? formatTimeVN(res.record.lunch_start_at) : null
+          );
+          setLunchEndTime(
+            res.record.lunch_end_at ? formatTimeVN(res.record.lunch_end_at) : null
+          );
+          setCheckOutTime(
+            res.record.check_out_at ? formatTimeVN(res.record.check_out_at) : null
+          );
 
-        // Tính lại shiftStatus
-        if (res.record.check_out_at) {
-          setShiftStatus("COMPLETED");
-        } else if (res.record.lunch_start_at && !res.record.lunch_end_at) {
-          setShiftStatus("ON_LUNCH");
-        } else if (res.record.check_in_at) {
-          setShiftStatus("WORKING");
+          // Tính lại shiftStatus
+          if (res.record.check_out_at) {
+            setShiftStatus("COMPLETED");
+          } else if (res.record.lunch_start_at && !res.record.lunch_end_at) {
+            setShiftStatus("ON_LUNCH");
+          } else if (res.record.check_in_at) {
+            setShiftStatus("WORKING");
+          } else {
+            setShiftStatus("NOT_STARTED");
+          }
         } else {
+          // Thao tác hoàn tác là hủy hành động Vào ca
+          setCheckInTime(null);
+          setLunchStartTime(null);
+          setLunchEndTime(null);
+          setCheckOutTime(null);
           setShiftStatus("NOT_STARTED");
         }
 

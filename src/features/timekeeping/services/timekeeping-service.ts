@@ -8,12 +8,13 @@ import type {
 } from "@/types/database";
 import { isMockMode, MOCK_USERS } from "@/features/auth/utils/mock-data";
 import { createClient } from "@/lib/supabase/server";
+import { getTodayDateVN } from "../utils/time-format";
 
 // ==========================================
 // MOCK IN-MEMORY STORAGE (Dùng chung cho Dev Server)
 // ==========================================
 interface ShiftHistoryState {
-  record: Timekeeping;
+  record: Timekeeping | null;
   timestamp: number;
 }
 
@@ -305,13 +306,19 @@ export const TimekeepingService = {
     action: "CHECK_IN" | "LUNCH_START" | "LUNCH_END" | "CHECK_OUT",
     timeStr: string
   ): Promise<{ success: boolean; record: Timekeeping; message: string }> {
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayStr = getTodayDateVN();
     const now = Date.now();
 
     if (isMockMode()) {
       let record = mockTimekeepingRecords.find(
         (r) => r.user_id === userId && r.work_date === todayStr
       );
+
+      // Lưu trạng thái trước đó vào Undo Stack (nếu chưa có bản ghi thì lưu null)
+      undoStackMap.set(userId, {
+        record: record ? { ...record } : null,
+        timestamp: now,
+      });
 
       if (!record) {
         record = {
@@ -331,12 +338,6 @@ export const TimekeepingService = {
         };
         mockTimekeepingRecords.push(record);
       }
-
-      // Lưu trạng thái trước đó vào Undo Stack
-      undoStackMap.set(userId, {
-        record: { ...record },
-        timestamp: now,
-      });
 
       let message = "";
       if (action === "CHECK_IN") {
@@ -371,13 +372,31 @@ export const TimekeepingService = {
 
     // SUPABASE MODE
     const supabase = await createClient();
-    const updatePayload: Record<string, any> = {};
     const nowIso = new Date().toISOString();
     const displayTime = new Date().toLocaleTimeString("vi-VN", {
       hour: "2-digit",
       minute: "2-digit",
       timeZone: "Asia/Ho_Chi_Minh",
     });
+
+    // 1. Kiểm tra bản ghi chấm công ngày hôm nay của user trên Supabase
+    const { data: existingData } = await (supabase.from("timekeeping") as any)
+      .select("*")
+      .eq("user_id", userId)
+      .eq("work_date", todayStr)
+      .maybeSingle();
+
+    const existingRecord = existingData as Timekeeping | null;
+
+    // Lưu trạng thái trước đó vào Undo Stack
+    undoStackMap.set(userId, {
+      record: existingRecord ? { ...existingRecord } : null,
+      timestamp: now,
+    });
+
+    const updatePayload: Record<string, any> = {
+      updated_at: nowIso,
+    };
 
     let message = "Ghi nhận chấm công thành công";
     if (action === "CHECK_IN") {
@@ -391,26 +410,63 @@ export const TimekeepingService = {
       message = `Đã ghi nhận kết thúc nghỉ trưa lúc ${displayTime}`;
     } else if (action === "CHECK_OUT") {
       updatePayload.check_out_at = nowIso;
-      message = `Đã ghi nhận tan ca lúc ${displayTime}`;
+
+      const checkInIso = existingRecord?.check_in_at;
+      const lunchStartIso = existingRecord?.lunch_start_at;
+      const lunchEndIso = existingRecord?.lunch_end_at;
+
+      let totalMinutes = 0;
+      if (checkInIso) {
+        const inMs = new Date(checkInIso).getTime();
+        const outMs = new Date(nowIso).getTime();
+
+        if (lunchStartIso && lunchEndIso) {
+          const lStartMs = new Date(lunchStartIso).getTime();
+          const lEndMs = new Date(lunchEndIso).getTime();
+          const morning = Math.max(0, lStartMs - inMs);
+          const afternoon = Math.max(0, outMs - lEndMs);
+          totalMinutes = Math.round((morning + afternoon) / 60000);
+        } else {
+          totalMinutes = Math.max(0, Math.round((outMs - inMs) / 60000));
+        }
+      }
+      updatePayload.total_work_minutes = totalMinutes;
+      message = `Đã ghi nhận tan ca lúc ${displayTime}. Tổng thời gian làm: ${(totalMinutes / 60).toFixed(1)} giờ.`;
     }
 
-    const { data, error } = await (supabase.from("timekeeping") as any)
-      .upsert({
-        user_id: userId,
-        work_date: todayStr,
-        ...updatePayload,
-      })
-      .select()
-      .single();
+    let resultRecord: Timekeeping;
+    if (existingRecord) {
+      // Đã có bản ghi ngày hôm nay -> Cập nhật trực tiếp theo id (tránh lỗi duplicate key)
+      const { data, error } = await (supabase.from("timekeeping") as any)
+        .update(updatePayload)
+        .eq("id", existingRecord.id)
+        .select()
+        .single();
 
-    if (error) throw error;
+      if (error) throw error;
+      resultRecord = data as Timekeeping;
+    } else {
+      // Chưa có bản ghi ngày hôm nay -> Tạo mới
+      const { data, error } = await (supabase.from("timekeeping") as any)
+        .insert({
+          user_id: userId,
+          work_date: todayStr,
+          status: "VALID",
+          ...updatePayload,
+        })
+        .select()
+        .single();
+
+      if (error) throw error;
+      resultRecord = data as Timekeeping;
+    }
+
     return {
       success: true,
-      record: data as Timekeeping,
+      record: resultRecord,
       message,
     };
   },
-
 
   // 3. Hoàn tác hành động (Undo trong 2 phút = 120.000ms)
   async undoShiftAction(userId: string): Promise<{ success: boolean; record: Timekeeping | null; message: string }> {
@@ -425,12 +481,23 @@ export const TimekeepingService = {
       return { success: false, record: null, message: "Đã quá thời hạn 2 phút cho phép hoàn tác." };
     }
 
+    const todayStr = getTodayDateVN();
+
     if (isMockMode()) {
-      const idx = mockTimekeepingRecords.findIndex(
-        (r) => r.id === previous.record.id || (r.user_id === userId && r.work_date === previous.record.work_date)
-      );
-      if (idx !== -1) {
-        mockTimekeepingRecords[idx] = { ...previous.record };
+      if (previous.record === null) {
+        const idx = mockTimekeepingRecords.findIndex(
+          (r) => r.user_id === userId && r.work_date === todayStr
+        );
+        if (idx !== -1) {
+          mockTimekeepingRecords.splice(idx, 1);
+        }
+      } else {
+        const idx = mockTimekeepingRecords.findIndex(
+          (r) => r.id === previous.record!.id || (r.user_id === userId && r.work_date === previous.record!.work_date)
+        );
+        if (idx !== -1) {
+          mockTimekeepingRecords[idx] = { ...previous.record };
+        }
       }
       undoStackMap.delete(userId);
       return {
@@ -440,7 +507,45 @@ export const TimekeepingService = {
       };
     }
 
-    return { success: false, record: null, message: "Chức năng hoàn tác chỉ hỗ trợ thao tác gần nhất." };
+    // Supabase Mode
+    const supabase = await createClient();
+    if (previous.record) {
+      // Khôi phục lại bản ghi trước đó
+      const { data, error } = await (supabase.from("timekeeping") as any)
+        .update({
+          check_in_at: previous.record.check_in_at,
+          lunch_start_at: previous.record.lunch_start_at,
+          lunch_end_at: previous.record.lunch_end_at,
+          check_out_at: previous.record.check_out_at,
+          total_work_minutes: previous.record.total_work_minutes,
+          status: previous.record.status,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", previous.record.id)
+        .select()
+        .single();
+
+      if (error) throw error;
+      undoStackMap.delete(userId);
+      return {
+        success: true,
+        record: data as Timekeeping,
+        message: "Đã hoàn tác thao tác thành công về trạng thái trước đó.",
+      };
+    } else {
+      // Thao tác bị hoàn tác là CHECK_IN đầu tiên -> Xóa bản ghi đã tạo ngày hôm nay
+      await (supabase.from("timekeeping") as any)
+        .delete()
+        .eq("user_id", userId)
+        .eq("work_date", todayStr);
+
+      undoStackMap.delete(userId);
+      return {
+        success: true,
+        record: null,
+        message: "Đã hoàn tác hành động vào ca làm việc.",
+      };
+    }
   },
 
   // 4. Lấy trạng thái Undo hiện tại (Tối đa 120s)
