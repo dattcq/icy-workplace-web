@@ -126,15 +126,21 @@ export async function updateSession(request: NextRequest) {
       return supabaseResponse;
     }
 
-    // 2. Authenticated users -> Fetch Profile to determine Role
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role, status")
-      .eq("id", user.id)
-      .single();
+    // 2. Authenticated users -> Lấy Role từ metadata trước để tối ưu độ trễ, tránh query DB lặp lại
+    let role: UserRole =
+      (user.user_metadata?.role as UserRole) || "STAFF_OFFLINE";
 
-    const role: UserRole =
-      (profile as unknown as { role?: UserRole } | null)?.role || "STAFF_OFFLINE";
+    if (!user.user_metadata?.role) {
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("role, status")
+        .eq("id", user.id)
+        .single();
+
+      if ((profile as any)?.role) {
+        role = (profile as any).role;
+      }
+    }
 
     // If user is logged in and visits /login or root / -> Redirect to their role dashboard
     if (isAuthPage || pathname === "/") {

@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { cookies } from "next/headers";
+import { cache } from "react";
 import type { Profile } from "@/types/database";
 import { LoginInputSchema, type AuthState } from "../types";
 import {
@@ -147,10 +148,10 @@ export async function logoutAction(): Promise<{ success: boolean }> {
   }
 }
 
-export async function getCurrentUser(): Promise<{
+const getCachedCurrentUser = cache(async (): Promise<{
   user: any | null;
   profile: Profile | null;
-}> {
+}> => {
   try {
     // 1. Kiểm tra session từ Mock Cookie nếu đang chạy Mock Mode
     if (isMockMode()) {
@@ -191,4 +192,11 @@ export async function getCurrentUser(): Promise<{
   } catch (error) {
     return { user: null, profile: null };
   }
+});
+
+export async function getCurrentUser(): Promise<{
+  user: any | null;
+  profile: Profile | null;
+}> {
+  return getCachedCurrentUser();
 }
