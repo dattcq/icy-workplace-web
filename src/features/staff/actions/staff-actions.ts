@@ -417,12 +417,23 @@ export async function importStaffBatchServer(
   }
 }
 
+export interface UpdateStaffInput {
+  full_name?: string;
+  phone?: string;
+  role?: UserRole;
+  hourly_rate?: number;
+  gender?: string;
+  address?: string;
+  email?: string;
+  status?: "ACTIVE" | "INACTIVE";
+}
+
 /**
- * Cập nhật mức lương hoặc trạng thái hoạt động của nhân viên
+ * Cập nhật toàn bộ thông tin hoặc trạng thái hoạt động của nhân viên
  */
 export async function updateStaffServer(
   staffId: string,
-  updates: { hourly_rate?: number; status?: "ACTIVE" | "INACTIVE"; gender?: string; address?: string }
+  updates: UpdateStaffInput
 ): Promise<{ success: boolean; message: string }> {
   try {
     const { profile: adminProfile } = await getCurrentUser();
@@ -434,36 +445,84 @@ export async function updateStaffServer(
       return { success: false, message: "Bạn không thể vô hiệu hóa tài khoản quản trị của chính mình." };
     }
 
+    // Nếu cập nhật SĐT, kiểm tra độ dài và trùng lặp
+    let cleanPhone: string | undefined;
+    if (updates.phone !== undefined) {
+      cleanPhone = normalizePhoneNumber(updates.phone);
+      if (!cleanPhone) {
+        return { success: false, message: "Số điện thoại không được để trống." };
+      }
+      if (cleanPhone.length !== 10) {
+        return {
+          success: false,
+          message: `Số điện thoại "${updates.phone}" không đúng độ dài: phải gồm đúng 10 chữ số.`,
+        };
+      }
+      if (!isValidVietnamesePhone(cleanPhone)) {
+        return {
+          success: false,
+          message: `Số điện thoại "${cleanPhone}" không hợp lệ. Vui lòng nhập đúng 10 chữ số bắt đầu bằng 0.`,
+        };
+      }
+
+      const currentStaffList = await getStaffListServer();
+      const isDuplicate = currentStaffList.some(
+        (s) => s.id !== staffId && s.phone && normalizePhoneNumber(s.phone) === cleanPhone
+      );
+      if (isDuplicate) {
+        return {
+          success: false,
+          message: `Số điện thoại ${cleanPhone} đã được sử dụng bởi nhân viên khác.`,
+        };
+      }
+    }
+
     if (isMockMode()) {
       const user = MOCK_USERS.find((u) => u.id === staffId);
       if (user) {
+        if (updates.full_name) user.profile.full_name = updates.full_name.trim();
+        if (cleanPhone) user.profile.phone = cleanPhone;
+        if (updates.role) {
+          user.profile.role = updates.role;
+          if (updates.role === "STAFF_ONLINE") {
+            user.profile.hourly_rate = 0;
+          }
+        }
         if (typeof updates.hourly_rate === "number") {
-          user.profile.hourly_rate = updates.hourly_rate;
+          user.profile.hourly_rate = updates.role === "STAFF_ONLINE" ? 0 : updates.hourly_rate;
         }
-        if (updates.status) {
-          user.profile.status = updates.status;
-        }
-        if (typeof updates.gender === "string") {
-          user.profile.gender = updates.gender;
-        }
-        if (typeof updates.address === "string") {
-          user.profile.address = updates.address;
-        }
+        if (updates.status) user.profile.status = updates.status;
+        if (typeof updates.gender === "string") user.profile.gender = updates.gender.trim() || null;
+        if (typeof updates.address === "string") user.profile.address = updates.address.trim() || null;
+        if (typeof updates.email === "string") user.profile.email = updates.email.trim();
         user.profile.updated_at = new Date().toISOString();
       }
       revalidatePath("/admin/staff");
-      return { success: true, message: "Cập nhật nhân sự thành công." };
+      return { success: true, message: "Cập nhật hồ sơ nhân sự thành công." };
     }
 
+    // Supabase Mode
     const supabase = await createClient();
+    const dbPayload: Record<string, any> = {
+      updated_at: new Date().toISOString(),
+    };
+
+    if (updates.full_name !== undefined) dbPayload.full_name = updates.full_name.trim();
+    if (cleanPhone !== undefined) dbPayload.phone = cleanPhone;
+    if (updates.role !== undefined) dbPayload.role = updates.role;
+    if (updates.hourly_rate !== undefined || updates.role !== undefined) {
+      dbPayload.hourly_rate = updates.role === "STAFF_ONLINE" ? 0 : Number(updates.hourly_rate || 0);
+    }
+    if (updates.status !== undefined) dbPayload.status = updates.status;
+    if (updates.gender !== undefined) dbPayload.gender = updates.gender?.trim() || null;
+    if (updates.address !== undefined) dbPayload.address = updates.address?.trim() || null;
+    if (updates.email !== undefined) dbPayload.email = updates.email?.trim();
+
     let { error } = await (supabase.from("profiles") as any)
-      .update({
-        ...updates,
-        updated_at: new Date().toISOString(),
-      })
+      .update(dbPayload)
       .eq("id", staffId);
 
-    // Fallback nếu bảng chưa có cột gender hoặc address
+    // Fallback nếu bảng profiles chưa có cột gender hoặc address
     if (
       error &&
       (error.message?.includes("column") ||
@@ -472,22 +531,40 @@ export async function updateStaffServer(
         error.message?.includes("address") ||
         error.message?.includes("gender"))
     ) {
-      const { gender, address, ...safeUpdates } = updates;
+      delete dbPayload.gender;
+      delete dbPayload.address;
       const retry = await (supabase.from("profiles") as any)
-        .update({
-          ...safeUpdates,
-          updated_at: new Date().toISOString(),
-        })
+        .update(dbPayload)
         .eq("id", staffId);
       error = retry.error;
     }
 
     if (error) {
-      return { success: false, message: error.message };
+      return { success: false, message: error.message || "Không thể cập nhật hồ sơ trên Supabase." };
+    }
+
+    // Đồng bộ user_metadata trên Supabase Auth
+    try {
+      const { createAdminClient } = await import("@/lib/supabase/admin");
+      const adminClient = createAdminClient();
+      const metaUpdates: Record<string, any> = {};
+      if (updates.full_name) metaUpdates.full_name = updates.full_name.trim();
+      if (cleanPhone) metaUpdates.phone = cleanPhone;
+      if (updates.role) metaUpdates.role = updates.role;
+      if (dbPayload.hourly_rate !== undefined) metaUpdates.hourly_rate = dbPayload.hourly_rate;
+      if (updates.gender !== undefined) metaUpdates.gender = updates.gender?.trim() || null;
+      if (updates.address !== undefined) metaUpdates.address = updates.address?.trim() || null;
+
+      const authUpdatePayload: any = { user_metadata: metaUpdates };
+      if (updates.email) authUpdatePayload.email = updates.email.trim();
+
+      await adminClient.auth.admin.updateUserById(staffId, authUpdatePayload);
+    } catch {
+      // Bỏ qua nếu lỗi sync metadata phụ
     }
 
     revalidatePath("/admin/staff");
-    return { success: true, message: "Cập nhật nhân sự thành công." };
+    return { success: true, message: "Cập nhật hồ sơ nhân sự thành công." };
   } catch (error: any) {
     return { success: false, message: error.message || "Đã xảy ra lỗi khi cập nhật." };
   }

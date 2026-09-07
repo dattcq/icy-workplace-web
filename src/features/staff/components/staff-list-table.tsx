@@ -32,6 +32,7 @@ import {
   deleteStaffServer,
 } from "../actions/staff-actions";
 import { AddStaffModal } from "./add-staff-modal";
+import { EditStaffModal } from "./edit-staff-modal";
 import { ImportStaffModal } from "./import-staff-modal";
 
 interface StaffListTableProps {
@@ -46,13 +47,7 @@ export function StaffListTable({ currentAdminProfile }: StaffListTableProps) {
   // Modals state
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
-
-  // Dialog edit state
   const [editingStaff, setEditingStaff] = useState<Profile | null>(null);
-  const [newHourlyRate, setNewHourlyRate] = useState<number>(0);
-  const [newStatus, setNewStatus] = useState<"ACTIVE" | "INACTIVE">("ACTIVE");
-  const [newGender, setNewGender] = useState<string>("Nam");
-  const [isUpdating, setIsUpdating] = useState(false);
 
   const loadStaff = async () => {
     const list = await getStaffListServer();
@@ -106,35 +101,6 @@ export function StaffListTable({ currentAdminProfile }: StaffListTableProps) {
 
   const handleOpenEdit = (staff: Profile) => {
     setEditingStaff(staff);
-    setNewHourlyRate(staff.hourly_rate || 0);
-    setNewStatus(staff.status || "ACTIVE");
-    setNewGender(staff.gender || "Nam");
-  };
-
-  const handleSaveEdit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingStaff) return;
-
-    setIsUpdating(true);
-    try {
-      const res = await updateStaffServer(editingStaff.id, {
-        hourly_rate: editingStaff.role === "STAFF_ONLINE" ? 0 : Number(newHourlyRate),
-        status: newStatus,
-        gender: newGender,
-      });
-
-      if (res.success) {
-        toast.success(`Đã cập nhật thông tin của ${editingStaff.full_name}.`);
-        setEditingStaff(null);
-        await loadStaff();
-      } else {
-        toast.error(res.message);
-      }
-    } catch {
-      toast.error("Đã xảy ra lỗi khi cập nhật.");
-    } finally {
-      setIsUpdating(false);
-    }
   };
 
   const handleDeleteStaff = async (staff: Profile) => {
@@ -375,129 +341,14 @@ export function StaffListTable({ currentAdminProfile }: StaffListTableProps) {
         </div>
       </div>
 
-      {/* Dialog Cấu Hình Mức Lương & Trạng Thái */}
-      {editingStaff && (
-        <Dialog
-          open={!!editingStaff}
-          onOpenChange={(open) => !open && setEditingStaff(null)}
-        >
-          <DialogContent className="sm:max-w-md bg-white dark:bg-[#1C1C1C] border border-gray-200 dark:border-[#2C2C2C] text-gray-900 dark:text-white p-6 rounded-3xl">
-            <DialogHeader>
-              <div className="flex items-center gap-2 text-[#694E96] dark:text-[#A78EC6]">
-                <DollarSign className="w-5 h-5 text-[#F5BA41]" />
-                <DialogTitle className="text-lg font-bold">
-                  {editingStaff.role === "STAFF_ONLINE"
-                    ? "Cập Nhật Trạng Thái Nhân Sự"
-                    : "Cấu Hình Mức Lương & Trạng Thái"}
-                </DialogTitle>
-              </div>
-              <DialogDescription className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                {editingStaff.role === "STAFF_ONLINE"
-                  ? "Cập nhật trạng thái hoạt động của nhân viên từ xa."
-                  : "Điều chỉnh mức lương tính theo giờ cho nhân viên văn phòng để hệ thống tự động tính lương khi chấm công."}
-              </DialogDescription>
-            </DialogHeader>
-
-            <form onSubmit={handleSaveEdit} className="space-y-4 pt-2">
-              {/* Nhân viên thông tin */}
-              <div className="p-3 rounded-xl bg-gray-50 dark:bg-[#141418] border border-gray-200 dark:border-[#2E2E34] text-xs space-y-1">
-                <div className="flex items-center justify-between">
-                  <p className="font-semibold text-gray-900 dark:text-white">
-                    {editingStaff.full_name}
-                  </p>
-                  {getRoleBadge(editingStaff.role)}
-                </div>
-                <p className="text-gray-400">{editingStaff.email}</p>
-                {editingStaff.phone && (
-                  <p className="text-gray-500 font-mono">SĐT: {editingStaff.phone}</p>
-                )}
-              </div>
-
-              {/* Mức lương giờ: Nhân viên từ xa (STAFF_ONLINE) thì KHÔNG có edit lương giờ */}
-              {editingStaff.role === "STAFF_ONLINE" ? (
-                <div className="p-3.5 rounded-xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/50 text-xs text-blue-700 dark:text-blue-300">
-                  <p className="font-semibold">Hình thức: Khoán sản phẩm KPI</p>
-                  <p className="text-[11px] text-blue-600 dark:text-blue-400 mt-0.5">
-                    Nhân viên từ xa không áp dụng mức lương theo giờ. Thu nhập được tính toán dựa trên số lượng video KPI hợp lệ.
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-gray-700 dark:text-gray-300 flex items-center gap-1.5">
-                    <DollarSign className="w-3.5 h-3.5 text-[#F5BA41]" />
-                    <span>Mức lương theo giờ (VNĐ/giờ)</span>
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="1000"
-                    value={newHourlyRate}
-                    onChange={(e) => setNewHourlyRate(Number(e.target.value))}
-                    required
-                    className="w-full h-10 px-3 rounded-xl border border-gray-200 dark:border-[#2E2E34] bg-gray-50 dark:bg-[#141418] text-xs sm:text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#694E96]"
-                  />
-                  <p className="text-[11px] text-gray-400">
-                    Hiển thị: <strong>{formatVND(newHourlyRate)} / giờ</strong>
-                  </p>
-                </div>
-              )}
-
-              {/* Giới Tính */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-gray-700 dark:text-gray-300">
-                  Giới Tính
-                </label>
-                <select
-                  value={newGender}
-                  onChange={(e) => setNewGender(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl border border-gray-200 dark:border-[#2E2E34] bg-gray-50 dark:bg-[#141418] text-xs sm:text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#694E96]"
-                >
-                  <option value="Nam">Nam</option>
-                  <option value="Nữ">Nữ</option>
-                  <option value="Khác">Khác</option>
-                </select>
-              </div>
-
-              {/* Trạng thái nhân sự */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-gray-700 dark:text-gray-300">
-                  Trạng thái tài khoản
-                </label>
-                <select
-                  value={newStatus}
-                  onChange={(e) =>
-                    setNewStatus(e.target.value as "ACTIVE" | "INACTIVE")
-                  }
-                  className="w-full h-10 px-3 rounded-xl border border-gray-200 dark:border-[#2E2E34] bg-gray-50 dark:bg-[#141418] text-xs sm:text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#694E96]"
-                >
-                  <option value="ACTIVE">Đang hoạt động (ACTIVE)</option>
-                  <option value="INACTIVE">Ngừng hoạt động (INACTIVE)</option>
-                </select>
-              </div>
-
-              <DialogFooter className="pt-2 flex flex-row items-center justify-end gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setEditingStaff(null)}
-                  disabled={isUpdating}
-                  className="rounded-xl text-xs h-10 px-4"
-                >
-                  Hủy Bỏ
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={isUpdating}
-                  className="rounded-xl bg-[#694E96] hover:bg-[#543C7A] text-white text-xs h-10 px-5 flex items-center gap-1.5"
-                >
-                  <Check className="w-3.5 h-3.5" />
-                  <span>{isUpdating ? "Đang lưu..." : "Lưu Cấu Hình"}</span>
-                </Button>
-              </DialogFooter>
-            </form>
-          </DialogContent>
-        </Dialog>
-      )}
+      {/* Modal Chỉnh Sửa Hồ Sơ Nhân Viên */}
+      <EditStaffModal
+        isOpen={!!editingStaff}
+        staff={editingStaff}
+        onClose={() => setEditingStaff(null)}
+        onSuccess={() => loadStaff()}
+        existingPhones={staffList.map((s) => s.phone || "").filter(Boolean)}
+      />
 
       {/* Modal Thêm Nhân Viên Mới (Thêm từng người một) */}
       <AddStaffModal
